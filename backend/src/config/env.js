@@ -7,7 +7,7 @@ const EXAMPLE_JWT_SECRETS = new Set(['dev-secret-change-me', 'dev-refresh-secret
 
 const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
-  PORT: parseInt(process.env.PORT || '5000', 10),
+  PORT: parseInt(process.env.PORT || '7000', 10),
   API_PREFIX: process.env.API_PREFIX || '/api/v1',
 
   DATABASE_URL:
@@ -17,9 +17,9 @@ const env = {
   SKIP_DB_INIT: process.env.SKIP_DB_INIT === 'true',
 
   JWT_SECRET: process.env.JWT_SECRET || 'dev-secret-change-me',
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '15m',
+  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '1h',
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || 'dev-refresh-secret-change-me',
-  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+  JWT_REFRESH_EXPIRES_IN: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
 
   BCRYPT_SALT_ROUNDS: parseInt(process.env.BCRYPT_SALT_ROUNDS || '12', 10),
 

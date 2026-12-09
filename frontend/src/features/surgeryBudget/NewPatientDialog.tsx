@@ -51,7 +51,7 @@ export function NewPatientDialog({
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           {error && <Stack sx={{ color: 'error.main', fontSize: 13 }}>{error}</Stack>}
-          <TextField label="MR Number" value={mrNumber} onChange={(e) => setMrNumber(e.target.value)} fullWidth required />
+          <TextField label="M.No" name="patient-mno" autoComplete="off" inputProps={{ autoComplete: "off" }} value={mrNumber} onChange={(e) => setMrNumber(e.target.value)} fullWidth required />
           <TextField label="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} fullWidth required />
           <DateInput
             label="Date of Birth"

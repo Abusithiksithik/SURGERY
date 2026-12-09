@@ -239,7 +239,7 @@ export function PatientEntryPage() {
   });
 
   async function handleSave() {
-    if (!form.mrNumber || !form.fullName) { setError('MR Number and Full Name are required'); return; }
+    if (!form.mrNumber || !form.fullName) { setError('M.No and Full Name are required'); return; }
     if (form.phone && !isValidPhone(form.phone)) { setError('Phone must be exactly 10 digits'); return; }
     if (form.emergencyContactPhone && !isValidPhone(form.emergencyContactPhone)) { setError('Emergency Contact Phone must be exactly 10 digits'); return; }
     setSaving(true);
@@ -253,7 +253,7 @@ export function PatientEntryPage() {
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
         <TextField
-          size="small" placeholder="Search by name or MR number…"
+          size="small" placeholder="Search by name or M.No…" autoComplete="off" inputProps={{ autoComplete: "off" }}
           value={search} onChange={(e) => setSearch(e.target.value)}
           InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
           sx={{ width: 300 }}
@@ -267,7 +267,7 @@ export function PatientEntryPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700 }}>MR Number</TableCell>
+              <TableCell sx={{ fontWeight: 700 }}>M.No</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Full Name</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Date of Birth</TableCell>
               <TableCell sx={{ fontWeight: 700 }}>Gender</TableCell>
@@ -302,7 +302,7 @@ export function PatientEntryPage() {
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <Grid container spacing={2}>
             <Grid item xs={12} sm={4}>
-              <TextField label="MR Number" required value={form.mrNumber} onChange={(e) => set('mrNumber', e.target.value)} size="small" fullWidth disabled={!!editPatient} />
+              <TextField label="M.No" name="patient-mno" autoComplete="off" inputProps={{ autoComplete: "off" }} required value={form.mrNumber} onChange={(e) => set('mrNumber', e.target.value)} size="small" fullWidth disabled={!!editPatient} />
             </Grid>
             <Grid item xs={12} sm={8}>
               <TextField label="Full Name" required value={form.fullName} onChange={(e) => set('fullName', e.target.value)} size="small" fullWidth />

@@ -57,13 +57,15 @@ const createSurgerySchema = Joi.object({
   surgeryDate: Joi.date().iso().optional(),
   planDate: Joi.date().iso().optional(),
 
-  ipOp: Joi.string().valid('IP', 'OP').default('OP'),
+  ipOp: Joi.string().valid('IP', 'OP', 'BOTH').default('OP'),
   admissionNumber: Joi.string().max(50).optional().allow('', null),
   diagnosis: Joi.string().max(1000).optional().allow('', null),
   plannedProcedure: Joi.string().max(500).optional().allow('', null),
   sideSite: Joi.string().max(100).optional().allow('', null),
   clinicalNotes: Joi.string().max(2000).optional().allow('', null),
   technicianType: Joi.string().valid('IN_HOUSE', 'OUTSOURCED').optional().allow('', null),
+  technicianStaffId: Joi.string().uuid().optional().allow(null),
+  emergency: Joi.boolean().optional(),
 
   budgetSurgeonFee: Joi.number().min(0).default(0),
   budgetAssistantCost: Joi.number().min(0).default(0),
@@ -110,13 +112,15 @@ const updateSurgerySchema = Joi.object({
   otInTime: Joi.date().iso().optional(),
   otOutTime: Joi.date().iso().optional(),
 
-  ipOp: Joi.string().valid('IP', 'OP').optional(),
+  ipOp: Joi.string().valid('IP', 'OP', 'BOTH').optional(),
   admissionNumber: Joi.string().max(50).optional().allow('', null),
   diagnosis: Joi.string().max(1000).optional().allow('', null),
   plannedProcedure: Joi.string().max(500).optional().allow('', null),
   sideSite: Joi.string().max(100).optional().allow('', null),
   clinicalNotes: Joi.string().max(2000).optional().allow('', null),
   technicianType: Joi.string().valid('IN_HOUSE', 'OUTSOURCED').optional().allow('', null),
+  technicianStaffId: Joi.string().uuid().optional().allow(null),
+  emergency: Joi.boolean().optional(),
 
   budgetSurgeonFee: Joi.number().min(0).optional(),
   budgetAssistantCost: Joi.number().min(0).optional(),

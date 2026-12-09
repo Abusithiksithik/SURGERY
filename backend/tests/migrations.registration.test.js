@@ -61,6 +61,14 @@ test('tracked migration runner supports only 27-30 and skips already applied fil
  assert.match(init,/existing schema verified — marker recorded, skipped/);
 });
 
+
+test('migration 34 repairs the OT Store category constraint on already-migrated databases',()=>{
+ const init=fs.readFileSync(path.join(root,'src/db/initializeDatabase.js'),'utf8');
+ assert.match(init,/34_stock_receipt_invoice_attachments/);
+ assert.match(init,/hasOtStoreGroups/);
+ assert.match(init,/CONSUMABLES.*INSTRUMENTS.*LINEN.*FIXED_STOCK/s);
+});
+
 test('authenticated master writes pass explicit actor ID into DB audit context',()=>{
  const db=fs.readFileSync(path.join(root,'src/config/db.js'),'utf8');
  assert.match(db,/options\.userId \|\| getAuditUserId\(\)/);

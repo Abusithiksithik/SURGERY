@@ -31,10 +31,13 @@ const BUDGET_FIELDS: Array<{ key: string; label: string }> = [
   { key: 'budgetAssistantCost', label: 'Assistant Cost' },
   { key: 'budgetAnaesthetistFee', label: 'Anaesthetist Fee' },
   { key: 'budgetOtCost', label: 'OT Cost' },
-  { key: 'budgetConsumables', label: 'Consumables' },
+  { key: 'budgetConsumables', label: 'Consumable' },
   { key: 'budgetPharmacy', label: 'Pharmacy' },
   { key: 'budgetMiscellaneous', label: 'Miscellaneous' },
 ];
+
+const BUDGET_LEFT_KEYS = ['budgetSurgeonFee', 'budgetAnaesthetistFee', 'budgetConsumables', 'budgetMiscellaneous'];
+const BUDGET_RIGHT_KEYS = ['budgetAssistantCost', 'budgetOtCost'];
 
 const ACTUAL_FIELDS: Array<{ key: string; label: string }> = [
   { key: 'actualSurgeonFee', label: 'Surgeon Fee' },
@@ -116,6 +119,7 @@ export function SurgeryBudgetPage() {
   const { data: branches, isLoading: branchesLoading } = useBranches();
   const { data: otRooms, isLoading: otRoomsLoading } = useOtRooms();
   const { data: clinicalStaff } = useQuery({ queryKey: ['masters', 'clinical-staff'], queryFn: () => mastersApi.staffCrud.list({ limit: 500 }) });
+  const technicians = (clinicalStaff?.data ?? []).filter((st) => st.isActive !== false && st.staffType === 'Technician');
 
   const masterDataLoading = surgeonsLoading || surgeryTypesLoading || anaesthetistsLoading || departmentsLoading || branchesLoading || otRoomsLoading;
 
@@ -130,7 +134,7 @@ export function SurgeryBudgetPage() {
     anaesthetistId: '', surgeryTypeId: '', otRoomId: '',
     patientAgeYears: '', patientGender: 'UNKNOWN',
     surgeryDate: '',
-    ipOp: 'OP', admissionNumber: '',
+    ipOp: 'OP', admissionNumber: '', emergency: false,
     diagnosis: '', plannedProcedure: '', sideSite: '', clinicalNotes: '', technicianType: '',
     comments: '',
     asaGrade: '', asaEmergency: false, comorbidities: '', pacDate: '', pacByStaffId: '',
@@ -151,6 +155,9 @@ export function SurgeryBudgetPage() {
   const [statusConfirm, setStatusConfirm] = useState<SurgeryStatus | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [technicianDialogOpen, setTechnicianDialogOpen] = useState(false);
+  const [newTechnicianName, setNewTechnicianName] = useState('');
+  const [technicianSaving, setTechnicianSaving] = useState(false);
 
   // Auto-populate branchId for new surgery
   useEffect(() => {
@@ -189,6 +196,8 @@ export function SurgeryBudgetPage() {
         ipOp: s.ipOp || 'OP',
         admissionNumber: s.admissionNumber || '',
         technicianType: s.technicianType || '',
+        technicianStaffId: s.technicianStaffId || '',
+        emergency: Boolean(s.emergency),
         diagnosis: s.diagnosis || '',
         plannedProcedure: s.plannedProcedure || '',
         sideSite: s.sideSite || '',
@@ -237,16 +246,6 @@ export function SurgeryBudgetPage() {
     } else {
       setForm((f) => ({ ...f, patientId: '', patientAgeYears: '', patientGender: 'UNKNOWN' }));
     }
-  }
-
-  // Auto-fetch department when surgery type selected
-  function handleSurgeryTypeChange(surgeryTypeId: string) {
-    const st = surgeryTypes?.find((t) => t.surgeryTypeId === surgeryTypeId);
-    setForm((f) => ({
-      ...f,
-      surgeryTypeId,
-      departmentId: st?.departmentId || f.departmentId,
-    }));
   }
 
   const patientSearchQuery = useQuery({
@@ -427,7 +426,7 @@ export function SurgeryBudgetPage() {
                       onChange={(_, v) => handlePatientSelect(v)}
                       onInputChange={(_, v) => setPatientSearch(v)}
                       disabled={isLocked}
-                      renderInput={(params) => <TextField {...params} label="Patient *" placeholder="Search by name or MR number" />}
+                      renderInput={(params) => <TextField {...params} label="Patient *" placeholder="Search by name or M.No" />}
                       noOptionsText="No patients found"
                     />
                     <Button
@@ -465,93 +464,82 @@ export function SurgeryBudgetPage() {
                   />
                 </Grid>
 
-                {/* Surgeon */}
+                {/* Surgeon / Department on the left; Anaesthetist / Procedure on the right */}
                 <Grid item xs={12} sm={6}>
-                  <TextField select label="Surgeon *" fullWidth required value={form.surgeonId}
-                    onChange={(e) => setForm((f) => ({ ...f, surgeonId: e.target.value }))}
-                    disabled={isLocked}>
+                  <TextField select label="Surgeon Name *" fullWidth required size="small" value={form.surgeonId}
+                    onChange={(e) => {
+                      const surgeonId = e.target.value;
+                      const selected = surgeons?.find((row) => row.surgeonId === surgeonId);
+                      setForm((f) => ({ ...f, surgeonId, departmentId: selected?.departmentId || '' }));
+                    }} disabled={isLocked}>
+                    <MenuItem value="">— Select Surgeon —</MenuItem>
                     {surgeons?.map((s) => <MenuItem key={s.surgeonId} value={s.surgeonId}>{s.fullName}</MenuItem>)}
                   </TextField>
                 </Grid>
-
-                {/* Surgery Type / Planned Procedure — auto-fills Department */}
                 <Grid item xs={12} sm={6}>
-                  <TextField select label="Surgery Type / Planned Procedure *" fullWidth required value={form.surgeryTypeId}
-                    onChange={(e) => handleSurgeryTypeChange(e.target.value)}
-                    disabled={isLocked}>
-                    {surgeryTypes?.map((t) => <MenuItem key={t.surgeryTypeId} value={t.surgeryTypeId}>{t.name}</MenuItem>)}
-                  </TextField>
-                </Grid>
-
-                {/* Anaesthetist */}
-                <Grid item xs={12} sm={6}>
-                  <TextField select label="Anaesthetist" fullWidth value={form.anaesthetistId}
-                    onChange={(e) => setForm((f) => ({ ...f, anaesthetistId: e.target.value }))}
-                    disabled={isLocked}>
+                  <TextField select label="Anaesthetist" fullWidth size="small" value={form.anaesthetistId}
+                    onChange={(e) => setForm((f) => ({ ...f, anaesthetistId: e.target.value }))} disabled={isLocked}>
                     <MenuItem value="">None</MenuItem>
                     {anaesthetists?.map((a) => <MenuItem key={a.anaesthetistId} value={a.anaesthetistId}>{a.fullName}</MenuItem>)}
                   </TextField>
                 </Grid>
-
-                {/* Department — auto-filled from Surgery Type, readonly */}
                 <Grid item xs={12} sm={6}>
-                  <TextField select label="Department" fullWidth value={form.departmentId}
-                    onChange={(e) => setForm((f) => ({ ...f, departmentId: e.target.value }))}
-                    disabled={isLocked}
-                    helperText="Auto-filled from Surgery Type">
-                    <MenuItem value="">None</MenuItem>
+                  <TextField select label="Department" fullWidth size="small" value={form.departmentId || ''}
+                    disabled helperText="Auto-filled from selected Surgeon">
+                    <MenuItem value="">— Department —</MenuItem>
                     {departments?.map((d) => <MenuItem key={d.departmentId} value={d.departmentId}>{d.departmentName}</MenuItem>)}
                   </TextField>
                 </Grid>
-
-                {/* OT Room */}
                 <Grid item xs={12} sm={6}>
-                  <TextField select label="OT Room" fullWidth value={form.otRoomId}
-                    onChange={(e) => setForm((f) => ({ ...f, otRoomId: e.target.value }))}
-                    disabled={isLocked}>
+                  <TextField select label="Surgery Type / Planned Procedure *" fullWidth required size="small" value={form.surgeryTypeId}
+                    onChange={(e) => setForm((f) => ({ ...f, surgeryTypeId: e.target.value }))} disabled={isLocked}>
+                    <MenuItem value="">— Select Procedure —</MenuItem>
+                    {surgeryTypes?.map((t) => <MenuItem key={t.surgeryTypeId} value={t.surgeryTypeId}>{t.name}</MenuItem>)}
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField select label="IP / OP Status" fullWidth size="small" value={form.ipOp}
+                    onChange={(e) => setForm((f) => ({ ...f, ipOp: e.target.value }))} disabled={isLocked}>
+                    <MenuItem value="IP">Inpatient (IP)</MenuItem>
+                    <MenuItem value="OP">Outpatient (OP)</MenuItem>
+                    <MenuItem value="BOTH">Both</MenuItem>
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <TextField select label="Technician Name" fullWidth size="small" value={form.technicianStaffId || ''}
+                      onChange={(e) => setForm((f) => ({ ...f, technicianStaffId: e.target.value }))} disabled={isLocked}>
+                      <MenuItem value="">— Select Technician —</MenuItem>
+                      {technicians.map((person) => <MenuItem key={person.staffId} value={person.staffId}>{person.name}</MenuItem>)}
+                    </TextField>
+                    <Button variant="outlined" sx={{ minWidth: 42, height: 40, px: 1 }} disabled={isLocked}
+                      aria-label="Add Technician" onClick={() => { setNewTechnicianName(''); setTechnicianDialogOpen(true); }}><Add /></Button>
+                  </Stack>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField select label="Emergency" fullWidth size="small" value={form.emergency ? 'YES' : 'NO'}
+                    onChange={(e) => setForm((f) => ({ ...f, emergency: e.target.value === 'YES' }))} disabled={isLocked}>
+                    <MenuItem value="NO">No</MenuItem><MenuItem value="YES">Yes</MenuItem>
+                  </TextField>
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField select label="OT Room" fullWidth size="small" value={form.otRoomId}
+                    onChange={(e) => setForm((f) => ({ ...f, otRoomId: e.target.value }))} disabled={isLocked}>
                     <MenuItem value="">None</MenuItem>
                     {otRooms?.map((r) => <MenuItem key={r.otRoomId} value={r.otRoomId}>{r.roomName}{r.roomType ? ` (${r.roomType})` : ''}</MenuItem>)}
                   </TextField>
                 </Grid>
-
-                {/* Surgery Date */}
                 <Grid item xs={12} sm={6}>
                   <DateInput label="Surgery Date" fullWidth value={form.surgeryDate}
-                    onChange={(v) => setForm((f) => ({ ...f, surgeryDate: v }))}
-                    disabled={isLocked} />
+                    onChange={(v) => setForm((f) => ({ ...f, surgeryDate: v }))} disabled={isLocked} />
                 </Grid>
-
-                {/* IP/OP Status */}
                 <Grid item xs={12} sm={6}>
-                  <TextField select label="IP / OP Status" fullWidth value={form.ipOp}
-                    onChange={(e) => setForm((f) => ({ ...f, ipOp: e.target.value }))}
-                    disabled={isLocked}>
-                    <MenuItem value="OP">Outpatient (OP)</MenuItem>
-                    <MenuItem value="IP">Inpatient (IP)</MenuItem>
-                  </TextField>
-                </Grid>
-
-                {/* Side / Site */}
-                <Grid item xs={12} sm={6}>
-                  <TextField select label="Side / Site" fullWidth value={form.sideSite}
-                    onChange={(e) => setForm((f) => ({ ...f, sideSite: e.target.value }))}
-                    disabled={isLocked}>
+                  <TextField select label="Side / Site" fullWidth size="small" value={form.sideSite}
+                    onChange={(e) => setForm((f) => ({ ...f, sideSite: e.target.value }))} disabled={isLocked}>
                     <MenuItem value="">— Select —</MenuItem>
                     {SIDE_SITE_OPTIONS.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
                   </TextField>
                 </Grid>
-
-                {/* Technician Type — full-width row directly below IP / OP */}
-                <Grid item xs={12}>
-                  <TextField select label="Technician" fullWidth value={form.technicianType || ''}
-                    onChange={(e) => setForm((f) => ({ ...f, technicianType: e.target.value }))}
-                    disabled={isLocked}>
-                    <MenuItem value="">— Select Technician Type —</MenuItem>
-                    <MenuItem value="IN_HOUSE">In-house</MenuItem>
-                    <MenuItem value="OUTSOURCED">Outsourced</MenuItem>
-                  </TextField>
-                </Grid>
-
                 {/* Diagnosis / Clinical Notes */}
                 <Grid item xs={12}>
                   <TextField label="Diagnosis / Clinical Notes" fullWidth multiline rows={2}
@@ -562,28 +550,30 @@ export function SurgeryBudgetPage() {
               </Grid>
             </SectionCard>
 
-            {/* ── Patient condition, ASA risk and payer ───────────────── */}
-            <SectionCard title="Patient Condition & Payer" subtitle="Clinical risk and payer reference only. Warnings do not block saving.">
+            {/* ── Patient condition and PAC details ───────────────────── */}
+            <SectionCard title="Patient Condition & PAC Details" subtitle="Pre-anaesthesia assessment and clinical condition details.">
               <Grid container spacing={2}>
-                <Grid item xs={12} sm={3}><TextField select label="ASA Grade" fullWidth size="small" value={form.asaGrade} disabled={isLocked} onChange={e=>setForm(f=>({...f,asaGrade:e.target.value}))}><MenuItem value="">Not recorded</MenuItem>{[1,2,3,4,5,6].map(n=><MenuItem key={n} value={n}>{['','I','II','III','IV','V','VI'][n]}</MenuItem>)}</TextField></Grid>
-                <Grid item xs={12} sm={3}><TextField select label="Emergency (E)" fullWidth size="small" value={form.asaEmergency?'true':'false'} disabled={isLocked} onChange={e=>setForm(f=>({...f,asaEmergency:e.target.value==='true'}))}><MenuItem value="false">No</MenuItem><MenuItem value="true">Yes</MenuItem></TextField></Grid>
-                <Grid item xs={12} sm={3}><TextField select label="Planned OT Type" fullWidth size="small" value={form.plannedOtType} disabled={isLocked} onChange={e=>setForm(f=>({...f,plannedOtType:e.target.value}))}><MenuItem value="">Not selected</MenuItem>{['Major','Minor','Cath Lab'].map(t=><MenuItem key={t} value={t}>{t}</MenuItem>)}</TextField></Grid>
-                <Grid item xs={12} sm={3}><TextField label="PAC Date" type="date" fullWidth size="small" InputLabelProps={{shrink:true}} value={form.pacDate} disabled={isLocked} onChange={e=>setForm(f=>({...f,pacDate:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={6}><TextField select label="PAC By (Staff / Anaesthetist)" fullWidth size="small" value={form.pacByStaffId} disabled={isLocked} onChange={e=>setForm(f=>({...f,pacByStaffId:e.target.value}))}><MenuItem value="">Not selected</MenuItem>{(clinicalStaff?.data??[]).filter(st=>st.isActive!==false&&['Anaesthetist','Visiting Specialist'].includes(st.staffType)).map(st=><MenuItem key={st.staffId} value={st.staffId}>{st.name} — {st.staffType}</MenuItem>)}</TextField></Grid>
-                <Grid item xs={12} sm={6}><TextField label="Hospital M.No / HIS UHID" fullWidth size="small" value={form.hisUhid || selectedPatient?.mrNumber || ''} InputProps={{readOnly:true}} helperText="Auto-filled from patient M.No"/></Grid>
-                <Grid item xs={12}><TextField label="Comorbidities" fullWidth multiline rows={2} value={form.comorbidities} disabled={isLocked} onChange={e=>setForm(f=>({...f,comorbidities:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={6}><TextField label="Fitness Remark" fullWidth multiline rows={2} value={form.fitnessRemark} disabled={isLocked} onChange={e=>setForm(f=>({...f,fitnessRemark:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={6}><TextField label="Special Precautions" fullWidth multiline rows={2} value={form.specialPrecautions} disabled={isLocked} onChange={e=>setForm(f=>({...f,specialPrecautions:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={3}><TextField select label="Payer Type" fullWidth size="small" value={form.payerType} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerType:e.target.value}))}>{['SELF','INSURANCE','SCHEME','CORPORATE'].map(t=><MenuItem key={t} value={t}>{t}</MenuItem>)}</TextField></Grid>
-                <Grid item xs={12} sm={3}><TextField label="Payer / Insurer Name" fullWidth size="small" value={form.payerName} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerName:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={3}><TextField label="Policy / Pre-auth Reference" fullWidth size="small" value={form.payerReference} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerReference:e.target.value}))}/></Grid>
-                <Grid item xs={12} sm={3}><TextField label="Pre-auth Amount (₹)" type="number" fullWidth size="small" value={form.preauthAmount} disabled={isLocked} onChange={e=>setForm(f=>({...f,preauthAmount:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={6}><TextField select label="PAC By (Staff / Anaesthetist)" fullWidth size="small" value={form.pacByStaffId} disabled={isLocked} onChange={e=>setForm(f=>({...f,pacByStaffId:e.target.value}))}><MenuItem value="">Select</MenuItem>{(clinicalStaff?.data??[]).filter(st=>st.isActive!==false&&['Anaesthetist','Visiting Specialist'].includes(st.staffType)).map(st=><MenuItem key={st.staffId} value={st.staffId}>{st.name} — {st.staffType}</MenuItem>)}</TextField></Grid>
+                <Grid item xs={12} sm={6}><TextField label="PAC Date" type="date" fullWidth size="small" autoComplete="off" name="surgery-pac-date" inputProps={{ autoComplete: "off" }} InputLabelProps={{shrink:true}} value={form.pacDate} disabled={isLocked} onChange={e=>setForm(f=>({...f,pacDate:e.target.value}))}/></Grid>
+                <Grid item xs={12}><TextField label="Comorbidities" placeholder="Enter comorbidities (if any)..." fullWidth multiline rows={3} value={form.comorbidities} disabled={isLocked} onChange={e=>setForm(f=>({...f,comorbidities:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={4}><TextField label="Fitness Remark" placeholder="Enter fitness remark..." fullWidth multiline rows={2} value={form.fitnessRemark} disabled={isLocked} onChange={e=>setForm(f=>({...f,fitnessRemark:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={4}><TextField label="Special Precautions" placeholder="Enter special precautions..." fullWidth multiline rows={2} value={form.specialPrecautions} disabled={isLocked} onChange={e=>setForm(f=>({...f,specialPrecautions:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={4}><TextField select label="ASA Grade" fullWidth size="small" value={form.asaGrade} disabled={isLocked} onChange={e=>setForm(f=>({...f,asaGrade:e.target.value}))}><MenuItem value="">Select</MenuItem>{[1,2,3,4,5,6].map(n=><MenuItem key={n} value={n}>{['','I','II','III','IV','V','VI'][n]}</MenuItem>)}</TextField></Grid>
               </Grid>
-              {Number(form.asaGrade)>=3&&form.plannedOtType==='Minor'&&<Alert severity="warning" sx={{mt:2}}>ASA grade III or higher with a Minor OT plan requires clinical review. Saving is allowed.</Alert>}
               {[...(existingQuery.data?.warnings ?? []), ...(saveMutation.data?.warnings ?? [])].filter((warning:string,index:number,all:string[])=>all.indexOf(warning)===index).map((warning:string)=><Alert key={warning} severity="warning" sx={{mt:1}}>{warning}</Alert>)}
             </SectionCard>
 
-            {/* ── 2. STATUS ────────────────────────────────────────────── */}
+
+            <SectionCard title="Payment Type">
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={3}><TextField select label="Payer Type" fullWidth size="small" value={form.payerType} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerType:e.target.value}))}>{['SELF','INSURANCE','SCHEME','CORPORATE'].map(t=><MenuItem key={t} value={t}>{t}</MenuItem>)}</TextField></Grid>
+                <Grid item xs={12} sm={3}><TextField label="Payer / Insurer Name" fullWidth size="small" value={form.payerName} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerName:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={3}><TextField label="Policy / Pre-auth Reference" fullWidth size="small" value={form.payerReference} disabled={isLocked} onChange={e=>setForm(f=>({...f,payerReference:e.target.value}))}/></Grid>
+                <Grid item xs={12} sm={3}><TextField label="Pre-auth Amount (₹)" type="number" fullWidth size="small" autoComplete="off" name="surgery-preauth-amount" inputProps={{ autoComplete: "off", min: 0 }} value={form.preauthAmount} disabled={isLocked} onChange={e=>setForm(f=>({...f,preauthAmount:e.target.value}))}/></Grid>
+              </Grid>
+            </SectionCard>
+
+                        {/* ── 2. STATUS ────────────────────────────────────────────── */}
             {isEdit && existingQuery.data && (
               <SectionCard title="Status">
                 <Stack direction="row" spacing={1.5} flexWrap="wrap" alignItems="center">
@@ -626,58 +616,47 @@ export function SurgeryBudgetPage() {
               </SectionCard>
             )}
 
-            {/* ── 3. COMMENTS ──────────────────────────────────────────── */}
-            <SectionCard title="Comments" subtitle="Optional notes about this surgery entry">
-              <TextField
-                label="Comments"
-                fullWidth multiline rows={3}
-                value={form.comments}
-                onChange={(e) => setForm((f) => ({ ...f, comments: e.target.value }))}
-                disabled={isLocked}
-                placeholder="Add any notes, remarks or instructions here…"
-              />
-            </SectionCard>
-
             {/* ── 4. BUDGET ────────────────────────────────────────────── */}
             <SectionCard
               title="Budget"
               subtitle={isBudgetLocked ? 'Budget locked after approval — use Revise Budget to make changes' : 'Estimated costs — apply recommendations from the panel on the right'}
             >
               <Grid container spacing={2}>
-                {BUDGET_FIELDS.map((f) => (
-                  <Grid item xs={12} sm={6} key={f.key}>
-                    <TextField
-                      label={f.label} type="number" fullWidth
-                      value={form[f.key]}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setForm((prev) => ({ ...prev, [f.key]: v }));
-                      }}
-                      onWheel={blockWheel}
-                      disabled={isLocked || isBudgetLocked}
-                      inputProps={{ min: 0 }}
-                      error={Number(form[f.key]) < 0}
-                      helperText={Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
-                      InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }}
-                    />
-                  </Grid>
-                ))}
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    label="Quoted Price" type="number" fullWidth
-                    value={form.quotedPrice}
-                    onChange={(e) => setForm((f) => ({ ...f, quotedPrice: e.target.value }))}
-                    onWheel={blockWheel}
-                    disabled={isLocked || isBudgetLocked}
-                    inputProps={{ min: 0 }}
-                    InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }}
-                  />
+                <Grid item xs={12} md={6}>
+                  <Stack spacing={2}>
+                    {BUDGET_LEFT_KEYS.map((key) => {
+                      const f = BUDGET_FIELDS.find((field) => field.key === key)!;
+                      return <TextField key={f.key} label={f.label} type="number" fullWidth autoComplete="off" name={`budget-${f.key}`}
+                        value={form[f.key]} onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                        onWheel={blockWheel} disabled={isLocked || isBudgetLocked} inputProps={{ min: 0, autoComplete: 'off' }}
+                        error={Number(form[f.key]) < 0} helperText={Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
+                        InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />;
+                    })}
+                  </Stack>
                 </Grid>
-                <Grid item xs={12} sm={6} sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Chip
-                    label={`Budget Total: ${formatCurrency(BUDGET_FIELDS.reduce((sum, f) => sum + (Number(form[f.key]) || 0), 0))}`}
-                    color="primary" variant="outlined"
-                  />
+                <Grid item xs={12} md={6}>
+                  <Stack spacing={2}>
+                    {BUDGET_RIGHT_KEYS.map((key) => {
+                      const f = BUDGET_FIELDS.find((field) => field.key === key)!;
+                      return <TextField key={f.key} label={f.label} type="number" fullWidth autoComplete="off" name={`budget-${f.key}`}
+                        value={form[f.key]} onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                        onWheel={blockWheel} disabled={isLocked || isBudgetLocked} inputProps={{ min: 0, autoComplete: 'off' }}
+                        error={Number(form[f.key]) < 0} helperText={Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
+                        InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />;
+                    })}
+                    <TextField label="Remarks" fullWidth multiline rows={2} value={form.comments}
+                      onChange={(e) => setForm((f) => ({ ...f, comments: e.target.value }))}
+                      disabled={isLocked} placeholder="Enter remarks..." />
+                  </Stack>
+                </Grid>
+                <Grid item xs={12} md={6} sx={{ display: 'flex', alignItems: 'center' }}>
+                  <Chip label={`Budget Total: ${formatCurrency(BUDGET_FIELDS.reduce((sum, f) => sum + (Number(form[f.key]) || 0), 0))}`} color="primary" variant="outlined" />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <TextField label="Quoted Price" type="number" fullWidth autoComplete="off" name="budget-quoted-price"
+                    value={form.quotedPrice} onChange={(e) => setForm((f) => ({ ...f, quotedPrice: e.target.value }))}
+                    onWheel={blockWheel} disabled={isLocked || isBudgetLocked} inputProps={{ min: 0, autoComplete: 'off' }}
+                    InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />
                 </Grid>
               </Grid>
             </SectionCard>
@@ -689,12 +668,12 @@ export function SurgeryBudgetPage() {
                   {ACTUAL_FIELDS.map((f) => (
                     <Grid item xs={12} sm={6} key={f.key}>
                       <TextField
-                        label={f.label} type="number" fullWidth
+                        label={f.label} type="number" fullWidth autoComplete="off" name={`actual-${f.key}`}
                         value={form[f.key]}
                         onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
                         onWheel={blockWheel}
                         disabled={isLocked}
-                        inputProps={{ min: 0 }}
+                        inputProps={{ min: 0, autoComplete: "off" }}
                         error={form[f.key] !== '' && Number(form[f.key]) < 0}
                         helperText={form[f.key] !== '' && Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
                         InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }}
@@ -760,6 +739,29 @@ export function SurgeryBudgetPage() {
       </Grid>
 
       {/* Dialogs */}
+      <Dialog open={technicianDialogOpen} onClose={() => setTechnicianDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Add Technician</DialogTitle>
+        <DialogContent sx={{ pt: '16px !important' }}>
+          <TextField autoFocus fullWidth size="small" label="Technician Name" value={newTechnicianName}
+            onChange={(e) => setNewTechnicianName(e.target.value)} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTechnicianDialogOpen(false)} disabled={technicianSaving}>Cancel</Button>
+          <Button variant="contained" disabled={!newTechnicianName.trim() || technicianSaving} onClick={async () => {
+            setTechnicianSaving(true);
+            try {
+              const created = await mastersApi.staffCrud.create({ branchId: form.branchId, name: newTechnicianName.trim(), staffType: 'Technician', isActive: true });
+              await queryClient.invalidateQueries({ queryKey: ['masters', 'clinical-staff'] });
+              setForm((f) => ({ ...f, technicianStaffId: created.staffId }));
+              setTechnicianDialogOpen(false);
+              setNewTechnicianName('');
+            } catch (error) {
+              setSaveError(getErrorMessage(error));
+            } finally { setTechnicianSaving(false); }
+          }}>{technicianSaving ? 'Saving…' : 'Add Technician'}</Button>
+        </DialogActions>
+      </Dialog>
+
       <NewPatientDialog
         open={newPatientOpen}
         branchId={form.branchId}
@@ -836,6 +838,8 @@ function buildPayload(form: Record<string, any>, overrideReasons: Record<string,
     surgeryDate: form.surgeryDate || undefined,
     ipOp: form.ipOp || 'OP',
     technicianType: form.technicianType || undefined,
+    technicianStaffId: form.technicianStaffId || undefined,
+    emergency: Boolean(form.emergency),
     admissionNumber: form.admissionNumber || undefined,
     diagnosis: form.diagnosis || undefined,
     plannedProcedure: form.plannedProcedure || undefined,

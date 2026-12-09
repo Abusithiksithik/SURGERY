@@ -203,8 +203,28 @@ async function initializeDatabase() {
               continue;
             }
           } else if (rows.length > 0) {
-            logger.info(`  ↷ ${label} (already applied — skipped)`);
-            continue;
+            if (markerKey === '34_stock_receipt_invoice_attachments') {
+              // Migration 34 also owns the OT Store item-category constraint.
+              // Re-run its idempotent SQL if an older DB has the marker but not
+              // the four current master categories; no new migration is needed.
+              const categoryCheck = await client.query(`
+                SELECT pg_get_constraintdef(oid) AS definition
+                FROM pg_constraint
+                WHERE conrelid = 'public.consumable_items'::regclass
+                  AND conname = 'consumable_items_category_check'
+              `);
+              const definition = categoryCheck.rows[0]?.definition || '';
+              const hasOtStoreGroups = ['CONSUMABLES', 'INSTRUMENTS', 'LINEN', 'FIXED_STOCK']
+                .every((category) => definition.includes(category));
+              if (hasOtStoreGroups) {
+                logger.info(`  ↷ ${label} (already applied and OT Store categories verified — skipped)`);
+                continue;
+              }
+              logger.info(`  ↻ ${label} (upgrading existing OT Store category constraint)`);
+            } else {
+              logger.info(`  ↷ ${label} (already applied — skipped)`);
+              continue;
+            }
           }
 
           await client.query('BEGIN');

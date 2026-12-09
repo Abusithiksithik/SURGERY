@@ -155,6 +155,7 @@ export interface Staff {
   qualification?: string | null;
   registrationNo?: string | null;
   specialty?: string | null;
+  departmentId?: string | null;
   phone?: string | null;
   email?: string | null;
   isExternal?: boolean;
@@ -230,13 +231,15 @@ export interface Surgery {
   profitAmount?: number | null;
 
   surgeryNumber?: string | null;
-  ipOp?: 'IP' | 'OP' | null;
+  ipOp?: 'IP' | 'OP' | 'BOTH' | null;
   admissionNumber?: string | null;
   diagnosis?: string | null;
   plannedProcedure?: string | null;
   sideSite?: string | null;
   clinicalNotes?: string | null;
   technicianType?: 'IN_HOUSE' | 'OUTSOURCED' | null;
+  technicianStaffId?: string | null;
+  emergency?: boolean;
   planDate?: string | null;
   cancelReason?: string | null;
   comments?: string | null;

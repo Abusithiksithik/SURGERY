@@ -31,6 +31,7 @@ export function StockStorePage() {
   const [scannerTarget, setScannerTarget] = useState<'receipt' | 'count'>('receipt');
   const [search, setSearch] = useState('');
   const [itemSearch, setItemSearch] = useState('');
+  const [itemCategory, setItemCategory] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -85,7 +86,7 @@ export function StockStorePage() {
   const resetForm = () => { setInvoiceNumber(''); setInvoiceDate(today()); setInvoiceFile(null); setIndentMode('MANUAL'); setVendorId(''); setReceivedFrom('Pharmacy'); setLocationId(locationsQ.data?.[0]?.locationId || ''); setNotes(''); setLines([blankLine()]); };
   const itemById = useMemo(() => new Map((itemsQ.data || []).map((item) => [item.itemId, item])), [itemsQ.data]);
   useEffect(() => { if (!locationId && locationsQ.data?.[0]) setLocationId(locationsQ.data[0].locationId); }, [locationId, locationsQ.data]);
-  const selectableItems = (itemsQ.data || []).filter((item) => `${item.itemCode} ${item.itemName}`.toLowerCase().includes(itemSearch.toLowerCase()));
+  const selectableItems = (itemsQ.data || []).filter((item) => (!itemCategory || item.category === itemCategory) && `${item.itemCode} ${item.itemName}`.toLowerCase().includes(itemSearch.toLowerCase()));
   const handleCountScan = useCallback((raw: string) => {
     let code = raw.trim();
     try { const parsed = JSON.parse(code) as Record<string, unknown>; code = String(parsed.itemCode ?? parsed.item_code ?? parsed.code ?? code); } catch { /* Plain barcode / QR payload. */ }
@@ -199,7 +200,7 @@ export function StockStorePage() {
             <Grid item xs={12}><TextField fullWidth multiline minRows={2} label="Notes" name="ot-store-receipt-notes" autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} /></Grid>
           </Grid>
           {!(itemsQ.data || []).length && <Alert severity="info" sx={{ mb: 2 }}>No stock-ready items. Set a Base UOM in Item Master first.</Alert>}
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1} sx={{ mb: 1 }}><Typography variant="h6">Items</Typography><Stack direction="row" spacing={1}><TextField size="small" label="Search Item Master" name="ot-store-item-search" autoComplete="off" value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} /><Button startIcon={<QrCodeScanner />} onClick={() => { setScannerTarget('receipt'); setScannerOpen(true); }}>Scan</Button><Button startIcon={<Add />} onClick={() => setLines((prev) => [...prev, blankLine()])}>Add Line</Button>{hasPermission('EDIT_MASTERS') && <><Button size="small" onClick={() => setAddItemOpen(true)}>Add Item</Button><Button size="small" onClick={() => navigate('/admin/config')}>Manage Item Master</Button></>}</Stack></Stack>
+          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ sm: 'center' }} spacing={1} sx={{ mb: 1 }}><Typography variant="h6">Items</Typography><Stack direction="row" spacing={1}><TextField select size="small" label="Item Type" value={itemCategory} onChange={(e) => setItemCategory(e.target.value)} sx={{minWidth:170}}><MenuItem value="">All Types</MenuItem><MenuItem value="CONSUMABLES">Consumables</MenuItem><MenuItem value="INSTRUMENTS">Instruments</MenuItem><MenuItem value="LINEN">Linen</MenuItem><MenuItem value="FIXED_STOCK">Fixed Stock</MenuItem></TextField><TextField size="small" label="Search Item Master" name="ot-store-item-search" autoComplete="off" value={itemSearch} onChange={(e) => setItemSearch(e.target.value)} /><Button startIcon={<QrCodeScanner />} onClick={() => { setScannerTarget('receipt'); setScannerOpen(true); }}>Scan</Button><Button startIcon={<Add />} onClick={() => setLines((prev) => [...prev, blankLine()])}>Add Line</Button>{hasPermission('EDIT_MASTERS') && <><Button size="small" onClick={() => setAddItemOpen(true)}>Add Item</Button><Button size="small" onClick={() => navigate('/admin/config')}>Manage Item Master</Button></>}</Stack></Stack>
           {lines.map((line, index) => {
             const item = itemById.get(line.itemId) as StockItem | undefined;
             const inOtNow = Number((balanceSummaryQ.data || []).find((row) => row.itemId === line.itemId)?.onHandQty || 0);

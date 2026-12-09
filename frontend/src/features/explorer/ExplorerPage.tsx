@@ -96,7 +96,7 @@ export function ExplorerPage() {
         ),
       },
       { header: 'Date', accessorKey: 'surgeryDate', cell: (info) => formatDate(info.getValue()) },
-      { header: 'MR Number', accessorKey: 'mrNumber' },
+      { header: 'M.No', accessorKey: 'mrNumber' },
       { header: 'Patient', accessorKey: 'patientName' },
       { header: 'Age', accessorKey: 'patientAgeYears' },
       { header: 'Surgeon', accessorKey: 'surgeonName' },

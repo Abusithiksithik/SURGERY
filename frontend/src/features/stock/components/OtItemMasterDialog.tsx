@@ -5,10 +5,10 @@ import { apiClient, getErrorMessage } from '@/api/client';
 
 type Props = { open: boolean; onClose: () => void; onSaved: (itemId: string) => void };
 const categories = [
-  ['INJECTABLE_DRUG','Injectable / Drug'],['IV_FLUID','IV Fluid'],['SUTURE','Suture'],['IMPLANT_STENT_MESH','Implant / Stent / Mesh'],
-  ['CATHETER_TUBE_SET','Catheter / Tube / Set'],['SYRINGE_NEEDLE_CANNULA','Syringe / Needle / Cannula'],['GLOVES','Gloves'],
-  ['ANTISEPTIC_SOLUTION','Antiseptic / Solution'],['DRESSING_PLASTER_TAPE','Dressing / Plaster / Tape'],['LINEN_DRAPE','Linen / Drape'],
-  ['ANAESTHESIA_AGENT_CONSUMABLE','Anaesthesia Agent / Consumable'],['SURGICAL_DISPOSABLE','Surgical Disposable'],['OTHER','Other'],
+  ['CONSUMABLES','Consumables'],
+  ['INSTRUMENTS','Instruments'],
+  ['LINEN','Linen'],
+  ['FIXED_STOCK','Fixed Stock'],
 ];
 const uoms = ['NOS','AMP','VIAL','BTL','BAG','PAIR','PKT','BOX','SET','KIT','ROLL','TUBE','STRIP','TAB','ML'];
 const today = () => { const d = new Date(); const y = d.getFullYear(); const m = String(d.getMonth()+1).padStart(2,'0'); const day = String(d.getDate()).padStart(2,'0'); return `${y}-${m}-${day}`; };
@@ -31,7 +31,7 @@ export function OtItemMasterDialog({ open, onClose, onSaved }: Props) {
   };
   const updateOpeningBatch = (index:number,key:'quantity'|'batch_no'|'expiry_date'|'serial_no',value:string) => setForm(p=>({...p,opening_batches:p.opening_batches.map((row,i)=>i===index?{...row,[key]:value}:row)}));
   const field=(name:'item_name'|'generic_name'|'category'|'spec'|'storage'|'uom'|'fixed_qty_in_ot'|'pack_size'|'purchase_rate'|'default_source'|'remarks'|'opening_qty'|'opening_batch_no'|'opening_expiry_date'|'opening_serial_no'|'added_on',value:string)=>setForm(p=>({...p,[name]:value}));
-  return <Dialog open={open} onClose={save.isPending?undefined:onClose} fullWidth maxWidth="md"><DialogTitle>Add Item — OT Fixed Stock</DialogTitle><DialogContent dividers>
+  return <Dialog open={open} onClose={save.isPending?undefined:onClose} fullWidth maxWidth="md"><DialogTitle>Add OT Store Item</DialogTitle><DialogContent dividers>
     <Box component="form" autoComplete="off" onSubmit={e=>{e.preventDefault();save.mutate();}}>
       <Grid container spacing={2}>
         <Grid item xs={12}><b>ITEM DETAILS</b></Grid>

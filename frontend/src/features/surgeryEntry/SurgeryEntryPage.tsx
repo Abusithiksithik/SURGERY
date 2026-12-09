@@ -23,8 +23,9 @@ import { getErrorMessage } from '@/api/client';
 import { StatusChip } from '@/components/common/StatusChip';
 import {
   useSurgeons, useSurgeryTypes, useDepartments,
-  useAnaesthetists, useOtRooms,
+  useAnaesthetists, useOtRooms, useStaff,
 } from '@/hooks/useMasterData';
+import { staffCrud } from '@/api/masters.api';
 import { formatDate } from '@/utils/format';
 import type { Surgery, SurgeryStatus } from '@/api/types';
 
@@ -36,7 +37,7 @@ const EMPTY: Partial<Surgery> & Record<string, unknown> = {
   patientId: '', surgeonId: '', surgeryTypeId: '', departmentId: '',
   anaesthetistId: '', ipOp: 'OP', admissionNumber: '',
   diagnosis: '', plannedProcedure: '', sideSite: '', clinicalNotes: '',
-  planDate: '', scheduledDate: '', surgeryDate: '', technicianType: null,
+  planDate: '', scheduledDate: '', surgeryDate: '', technicianType: null, technicianStaffId: '', emergency: false,
 };
 
 export function SurgeryEntryPage() {
@@ -52,6 +53,9 @@ export function SurgeryEntryPage() {
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [technicianDialogOpen, setTechnicianDialogOpen] = useState(false);
+  const [newTechnicianName, setNewTechnicianName] = useState('');
+  const [technicianSaving, setTechnicianSaving] = useState(false);
 
   // Pre-fill patient from navigation state (coming from PatientEntryPage)
   useEffect(() => {
@@ -84,6 +88,8 @@ export function SurgeryEntryPage() {
         scheduledDate: existing.scheduledDate ?? '',
         surgeryDate: existing.surgeryDate ?? '',
         technicianType: existing.technicianType ?? null,
+        technicianStaffId: existing.technicianStaffId ?? '',
+        emergency: Boolean(existing.emergency),
       });
     }
   }, [existing]);
@@ -96,7 +102,14 @@ export function SurgeryEntryPage() {
   const { data: surgeons = [] } = useSurgeons();
   const { data: surgeryTypes = [] } = useSurgeryTypes();
   const { data: departments = [] } = useDepartments();
+  useEffect(() => {
+    if (!form.surgeonId) { setForm((current) => ({ ...current, departmentId: '' })); return; }
+    const selectedSurgeon = surgeons.find((surgeon) => surgeon.surgeonId === form.surgeonId);
+    if (selectedSurgeon) setForm((current) => ({ ...current, departmentId: selectedSurgeon.departmentId ?? '' }));
+  }, [form.surgeonId, surgeons]);
   const { data: anaesthetists = [] } = useAnaesthetists();
+  const { data: staff = [], refetch: refetchStaff } = useStaff({ staffType: 'Technician' });
+  const technicians = staff.filter((person) => person.staffType === 'Technician' && person.isActive);
 
   const isLocked = isEdit && (existing?.status === 'COMPLETED' || existing?.status === 'DELETED');
   const canEdit  = !isEdit || ['DRAFT','PLANNED'].includes(existing?.status ?? '');
@@ -141,6 +154,8 @@ export function SurgeryEntryPage() {
       sideSite: form.sideSite || undefined,
       clinicalNotes: form.clinicalNotes || undefined,
       technicianType: form.technicianType || undefined,
+      technicianStaffId: form.technicianStaffId || undefined,
+      emergency: Boolean(form.emergency),
       planDate: form.planDate || undefined,
       scheduledDate: form.scheduledDate || undefined,
       surgeryDate: form.surgeryDate || undefined,
@@ -252,7 +267,7 @@ export function SurgeryEntryPage() {
             <Grid item xs={12} sm={6}>
               <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'action.hover' }}>
                 <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-                  <Typography variant="body2"><strong>MR#:</strong> {sel.mrNumber}</Typography>
+                  <Typography variant="body2"><strong>M.No:</strong> {sel.mrNumber}</Typography>
                   <Typography variant="body2"><strong>Name:</strong> {sel.fullName}</Typography>
                   {sel.gender && <Typography variant="body2"><strong>Gender:</strong> {sel.gender}</Typography>}
                   {sel.dateOfBirth && <Typography variant="body2"><strong>DOB:</strong> {formatDate(sel.dateOfBirth)}</Typography>}
@@ -271,73 +286,74 @@ export function SurgeryEntryPage() {
           >
             <MenuItem value="OP">OP (Out-Patient)</MenuItem>
             <MenuItem value="IP">IP (In-Patient)</MenuItem>
+            <MenuItem value="BOTH">Both</MenuItem>
           </TextField>
         </Grid>
-        {form.ipOp === 'IP' && (
+        {(form.ipOp === 'IP' || form.ipOp === 'BOTH') && (
           <Grid item xs={12} sm={3}>
             <TextField label="Admission Number" fullWidth size="small" value={form.admissionNumber ?? ''}
               onChange={(e) => set('admissionNumber', e.target.value)} disabled={isLocked || !canEdit} />
           </Grid>
         )}
 
-        {/* Technician type — full-width row directly below IP / OP */}
-        <Grid item xs={12}>
-          <TextField
-            label="Technician" select fullWidth size="small"
-            value={form.technicianType ?? ''}
-            onChange={(e) => set('technicianType', e.target.value || null)}
-            disabled={isLocked || !canEdit}
-          >
-            <MenuItem value="">— Select Technician Type —</MenuItem>
-            <MenuItem value="IN_HOUSE">In-house</MenuItem>
-            <MenuItem value="OUTSOURCED">Outsourced</MenuItem>
+        {/* Technician assignment */}
+        <Grid item xs={12} sm={8}>
+          <TextField label="Technician Name" select fullWidth size="small"
+            value={form.technicianStaffId ?? ''}
+            onChange={(e) => set('technicianStaffId', e.target.value)}
+            disabled={isLocked || !canEdit}>
+            <MenuItem value="">— Select Technician —</MenuItem>
+            {technicians.map((person) => <MenuItem key={person.staffId} value={person.staffId}>{person.name}</MenuItem>)}
           </TextField>
         </Grid>
-
+        <Grid item xs={12} sm={4}>
+          <Button fullWidth variant="outlined" sx={{ height: 40 }} onClick={() => setTechnicianDialogOpen(true)}
+            disabled={isLocked || !canEdit}>＋ Add Technician</Button>
+        </Grid>
+        <Grid item xs={12} sm={6}>
+          <TextField label="Emergency" select fullWidth size="small"
+            value={form.emergency ? 'YES' : 'NO'}
+            onChange={(e) => set('emergency', e.target.value === 'YES')}
+            disabled={isLocked || !canEdit}>
+            <MenuItem value="NO">No</MenuItem>
+            <MenuItem value="YES">Yes</MenuItem>
+          </TextField>
+        </Grid>
         <Grid item xs={12}><Divider /></Grid>
 
         {/* Clinical */}
         <Grid item xs={12}>
           <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 1, textTransform: 'uppercase', letterSpacing: 0.5 }}>Clinical Information</Typography>
         </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            label="Consultant / Treating Doctor" required select fullWidth size="small"
+        <Grid item xs={12}>
+          <TextField label="Surgeon Name" required select fullWidth size="small"
             value={form.surgeonId} onChange={(e) => set('surgeonId', e.target.value)}
-            disabled={isLocked || !canEdit}
-          >
-            <MenuItem value="">— Select —</MenuItem>
+            disabled={isLocked || !canEdit}>
+            <MenuItem value="">— Select Surgeon —</MenuItem>
             {surgeons.map((s) => <MenuItem key={s.surgeonId} value={s.surgeonId}>{s.fullName}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TextField
-            label="Department" select fullWidth size="small"
-            value={form.departmentId ?? ''} onChange={(e) => set('departmentId', e.target.value)}
-            disabled={isLocked || !canEdit}
-          >
-            <MenuItem value="">— Select —</MenuItem>
+          <TextField label="Department" select fullWidth size="small"
+            value={form.departmentId ?? ''} disabled>
+            <MenuItem value="">— Department auto-filled from surgeon —</MenuItem>
             {departments.map((d) => <MenuItem key={d.departmentId} value={d.departmentId}>{d.departmentName}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TextField
-            label="Planned Procedure" required select fullWidth size="small"
-            value={form.surgeryTypeId} onChange={(e) => set('surgeryTypeId', e.target.value)}
-            disabled={isLocked || !canEdit}
-          >
-            <MenuItem value="">— Select Procedure —</MenuItem>
-            {surgeryTypes.map((t) => <MenuItem key={t.surgeryTypeId} value={t.surgeryTypeId}>{t.name}</MenuItem>)}
+          <TextField label="Anaesthetist" select fullWidth size="small"
+            value={form.anaesthetistId ?? ''} onChange={(e) => set('anaesthetistId', e.target.value)}
+            disabled={isLocked || !canEdit}>
+            <MenuItem value="">— Select Anaesthetist —</MenuItem>
+            {anaesthetists.map((a) => <MenuItem key={a.anaesthetistId} value={a.anaesthetistId}>{a.fullName}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TextField
-            label="Anaesthetist" select fullWidth size="small"
-            value={form.anaesthetistId ?? ''} onChange={(e) => set('anaesthetistId', e.target.value)}
-            disabled={isLocked || !canEdit}
-          >
-            <MenuItem value="">— Select —</MenuItem>
-            {anaesthetists.map((a) => <MenuItem key={a.anaesthetistId} value={a.anaesthetistId}>{a.fullName}</MenuItem>)}
+          <TextField label="Surgery Type / Planned Procedure" required select fullWidth size="small"
+            value={form.surgeryTypeId} onChange={(e) => set('surgeryTypeId', e.target.value)}
+            disabled={isLocked || !canEdit}>
+            <MenuItem value="">— Select Procedure —</MenuItem>
+            {surgeryTypes.map((t) => <MenuItem key={t.surgeryTypeId} value={t.surgeryTypeId}>{t.name}</MenuItem>)}
           </TextField>
         </Grid>
         <Grid item xs={12}>
@@ -486,6 +502,29 @@ export function SurgeryEntryPage() {
           </Button>
         )}
       </Stack>
+
+      <Dialog open={technicianDialogOpen} onClose={() => setTechnicianDialogOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Add Technician</DialogTitle>
+        <DialogContent sx={{ pt: '16px !important' }}>
+          <TextField autoFocus fullWidth size="small" label="Technician Name" value={newTechnicianName}
+            onChange={(e) => setNewTechnicianName(e.target.value)} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTechnicianDialogOpen(false)}>Cancel</Button>
+          <Button variant="contained" disabled={!newTechnicianName.trim() || technicianSaving}
+            onClick={async () => {
+              setTechnicianSaving(true);
+              try {
+                const created = await staffCrud.create({ branchId: MAIN_BRANCH, name: newTechnicianName.trim(), staffType: 'Technician', isActive: true });
+                await refetchStaff();
+                set('technicianStaffId', created.staffId);
+                setNewTechnicianName('');
+                setTechnicianDialogOpen(false);
+              } catch (e) { setError(getErrorMessage(e)); }
+              finally { setTechnicianSaving(false); }
+            }}>{technicianSaving ? 'Saving…' : 'Add Technician'}</Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Cancel Dialog */}
       <Dialog open={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} maxWidth="sm" fullWidth>

@@ -98,7 +98,7 @@ export function SurgeryListPage() {
         accessorFn: (row) => row.patient?.fullName || '—',
       },
       {
-        header: 'MR Number / UHID',
+        header: 'M.No / UHID',
         accessorFn: (row) => row.patient?.mrNumber || '—',
       },
       {
@@ -197,7 +197,7 @@ export function SurgeryListPage() {
         onClear={() => { setStatus(''); setSurgeonId(''); setSurgeryTypeId(''); setSearch(''); setPage(1); }}
       >
         <TextField
-          size="small" placeholder="Search patient, MR number, surgeon…"
+          size="small" placeholder="Search patient, M.No, surgeon…"
           value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           sx={{ minWidth: 260 }}
           InputProps={{ startAdornment: <InputAdornment position="start"><Search fontSize="small" /></InputAdornment> }}

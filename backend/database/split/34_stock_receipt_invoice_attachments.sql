@@ -16,3 +16,14 @@ DROP TRIGGER IF EXISTS trg_stock_receipt_attachments_append_only ON stock_receip
 CREATE TRIGGER trg_stock_receipt_attachments_append_only
   BEFORE UPDATE OR DELETE ON stock_receipt_attachments
   FOR EACH ROW EXECUTE FUNCTION fn_reject_stock_record_mutation();
+
+
+-- OT Store master category groups. Keep legacy values valid for existing stock items.
+ALTER TABLE consumable_items DROP CONSTRAINT IF EXISTS consumable_items_category_check;
+ALTER TABLE consumable_items ADD CONSTRAINT consumable_items_category_check CHECK (category IN (
+  'MEDICINE','CONSUMABLE','PPE','SUTURE','IMPLANT','NON_BILLED','LINEN_RETURNABLE',
+  'INJECTABLE_DRUG','IV_FLUID','IMPLANT_STENT_MESH','CATHETER_TUBE_SET',
+  'SYRINGE_NEEDLE_CANNULA','GLOVES','ANTISEPTIC_SOLUTION','DRESSING_PLASTER_TAPE',
+  'LINEN_DRAPE','ANAESTHESIA_AGENT_CONSUMABLE','SURGICAL_DISPOSABLE','OTHER',
+  'CONSUMABLES','INSTRUMENTS','LINEN','FIXED_STOCK'
+));

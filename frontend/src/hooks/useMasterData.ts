@@ -9,10 +9,20 @@ const staffList = (staffType: Staff['staffType'], params: { branchId?: string } 
 export function useSurgeons(params: { branchId?: string } = {}) {
   return useQuery({
     queryKey: ['masters', 'surgeons', params],
-    queryFn: async () => (await staffList('Surgeon', params)).filter(s=>!!s.legacySurgeonId).map(s=>({
-      surgeonId:s.legacySurgeonId!,branchId:s.branchId||'',fullName:s.name,employeeCode:s.employeeCode,
-      specialization:s.specialty,isActive:s.isActive,
-    })),
+    queryFn: async () => {
+      const [staffRows, legacyRows] = await Promise.all([
+        staffList('Surgeon', params),
+        mastersApi.listSurgeons({ ...params, limit: 500, isActive: true }),
+      ]);
+      return staffRows.filter(s => !!s.legacySurgeonId).map(s => {
+        const legacy = legacyRows.find(row => row.surgeonId === s.legacySurgeonId);
+        return {
+          surgeonId: s.legacySurgeonId!, branchId: s.branchId || '', fullName: s.name,
+          employeeCode: s.employeeCode, specialization: s.specialty,
+          departmentId: s.departmentId ?? legacy?.departmentId ?? null, isActive: s.isActive,
+        };
+      });
+    },
     staleTime: REFERENCE_STALE_TIME,
   });
 }

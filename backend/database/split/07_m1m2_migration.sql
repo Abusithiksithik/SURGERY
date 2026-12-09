@@ -135,3 +135,45 @@ DO $$ BEGIN
     ALTER TABLE surgery_status_history ADD COLUMN notes TEXT;
   END IF;
 END $$;
+
+
+-- Surgery Entry additions (kept in the existing migration; no migration 35).
+-- Idempotent so the development supervisor can safely re-run this file.
+ALTER TABLE surgeries
+  ADD COLUMN IF NOT EXISTS technician_staff_id UUID,
+  ADD COLUMN IF NOT EXISTS emergency BOOLEAN NOT NULL DEFAULT FALSE;
+
+DO $$
+DECLARE c RECORD;
+BEGIN
+  FOR c IN
+    SELECT conname
+      FROM pg_constraint
+     WHERE conrelid = 'surgeries'::regclass
+       AND contype = 'c'
+       AND pg_get_constraintdef(oid) ILIKE '%ip_op%'
+  LOOP
+    EXECUTE format('ALTER TABLE surgeries DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+  ALTER TABLE surgeries
+    ADD CONSTRAINT surgeries_ip_op_check
+    CHECK (ip_op IN ('IP', 'OP', 'BOTH'));
+END $$;
+
+-- staff is introduced by migration 10; only add the FK here when it exists.
+DO $$
+BEGIN
+  IF to_regclass('public.staff') IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conrelid = 'surgeries'::regclass
+       AND conname = 'surgeries_technician_staff_id_fkey'
+  ) THEN
+    ALTER TABLE surgeries
+      ADD CONSTRAINT surgeries_technician_staff_id_fkey
+      FOREIGN KEY (technician_staff_id) REFERENCES staff(staff_id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_surgeries_technician_staff
+  ON surgeries(technician_staff_id);
+

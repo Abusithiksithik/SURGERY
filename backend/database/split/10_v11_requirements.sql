@@ -76,3 +76,17 @@ BEGIN
     FROM assistants;
   END IF;
 END $$;
+
+-- Surgery technician reference (staff is created above in this migration).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conrelid = 'surgeries'::regclass
+       AND conname = 'surgeries_technician_staff_id_fkey'
+  ) THEN
+    ALTER TABLE surgeries
+      ADD CONSTRAINT surgeries_technician_staff_id_fkey
+      FOREIGN KEY (technician_staff_id) REFERENCES staff(staff_id) ON DELETE SET NULL;
+  END IF;
+END $$;
