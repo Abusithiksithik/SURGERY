@@ -243,6 +243,8 @@ export interface Surgery {
   planDate?: string | null;
   cancelReason?: string | null;
   comments?: string | null;
+  consumableRemark?: string | null;
+  miscellaneousRemark?: string | null;
   asaGrade?: number | null;
   asaEmergency?: boolean;
   comorbidities?: string | null;

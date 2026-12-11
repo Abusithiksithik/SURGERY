@@ -136,7 +136,7 @@ export function SurgeryBudgetPage() {
     surgeryDate: '',
     ipOp: 'OP', admissionNumber: '', emergency: false,
     diagnosis: '', plannedProcedure: '', sideSite: '', clinicalNotes: '', technicianType: '',
-    comments: '',
+    comments: '', consumableRemark: '', miscellaneousRemark: '',
     asaGrade: '', asaEmergency: false, comorbidities: '', pacDate: '', pacByStaffId: '',
     fitnessRemark: '', specialPrecautions: '', plannedOtType: '', payerType: 'SELF', payerName: '', payerReference: '', preauthAmount: '', hisUhid: '',
     budgetSurgeonFee: '', budgetAssistantCost: '', budgetAnaesthetistFee: '',
@@ -203,6 +203,8 @@ export function SurgeryBudgetPage() {
         sideSite: s.sideSite || '',
         clinicalNotes: s.clinicalNotes || '',
         comments: s.comments || '',
+        consumableRemark: s.consumableRemark || '',
+        miscellaneousRemark: s.miscellaneousRemark || '',
         budgetSurgeonFee: s.budgetSurgeonFee,
         budgetAssistantCost: s.budgetAssistantCost,
         budgetAnaesthetistFee: s.budgetAnaesthetistFee,
@@ -632,6 +634,9 @@ export function SurgeryBudgetPage() {
                         error={Number(form[f.key]) < 0} helperText={Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
                         InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />;
                     })}
+                    <Stack direction="row" alignItems="center" sx={{ minHeight: 48 }}>
+                      <Chip label={`Budget Total: ${formatCurrency(BUDGET_FIELDS.reduce((sum, f) => sum + (Number(form[f.key]) || 0), 0))}`} color="primary" variant="outlined" />
+                    </Stack>
                   </Stack>
                 </Grid>
                 <Grid item xs={12} md={6}>
@@ -644,19 +649,19 @@ export function SurgeryBudgetPage() {
                         error={Number(form[f.key]) < 0} helperText={Number(form[f.key]) < 0 ? 'Cannot be negative' : ''}
                         InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />;
                     })}
-                    <TextField label="Remarks" fullWidth multiline rows={2} value={form.comments}
-                      onChange={(e) => setForm((f) => ({ ...f, comments: e.target.value }))}
-                      disabled={isLocked} placeholder="Enter remarks..." />
+                    <TextField label="Consumable Remark" fullWidth multiline minRows={2} maxRows={4}
+                      value={form.consumableRemark}
+                      onChange={(e) => setForm((prev) => ({ ...prev, consumableRemark: e.target.value }))}
+                      disabled={isLocked} placeholder="Enter consumable remarks..." />
+                    <TextField label="Miscellaneous Remark" fullWidth multiline minRows={2} maxRows={4}
+                      value={form.miscellaneousRemark}
+                      onChange={(e) => setForm((prev) => ({ ...prev, miscellaneousRemark: e.target.value }))}
+                      disabled={isLocked} placeholder="Enter miscellaneous remarks..." />
+                    <TextField label="Quoted Price" type="number" fullWidth autoComplete="off" name="budget-quoted-price"
+                      value={form.quotedPrice} onChange={(e) => setForm((prev) => ({ ...prev, quotedPrice: e.target.value }))}
+                      onWheel={blockWheel} disabled={isLocked || isBudgetLocked} inputProps={{ min: 0, autoComplete: 'off' }}
+                      InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />
                   </Stack>
-                </Grid>
-                <Grid item xs={12} md={6} sx={{ display: 'flex', alignItems: 'center' }}>
-                  <Chip label={`Budget Total: ${formatCurrency(BUDGET_FIELDS.reduce((sum, f) => sum + (Number(form[f.key]) || 0), 0))}`} color="primary" variant="outlined" />
-                </Grid>
-                <Grid item xs={12} md={6}>
-                  <TextField label="Quoted Price" type="number" fullWidth autoComplete="off" name="budget-quoted-price"
-                    value={form.quotedPrice} onChange={(e) => setForm((f) => ({ ...f, quotedPrice: e.target.value }))}
-                    onWheel={blockWheel} disabled={isLocked || isBudgetLocked} inputProps={{ min: 0, autoComplete: 'off' }}
-                    InputProps={{ startAdornment: <span style={{ marginRight: 4 }}>₹</span> }} />
                 </Grid>
               </Grid>
             </SectionCard>
@@ -846,6 +851,8 @@ function buildPayload(form: Record<string, any>, overrideReasons: Record<string,
     sideSite: form.sideSite || undefined,
     clinicalNotes: form.clinicalNotes || undefined,
     comments: form.comments || undefined,
+    consumableRemark: form.consumableRemark || undefined,
+    miscellaneousRemark: form.miscellaneousRemark || undefined,
     asaGrade: numeric(form.asaGrade), asaEmergency: Boolean(form.asaEmergency), comorbidities: form.comorbidities || undefined,
     pacDate: form.pacDate || undefined, pacByStaffId: form.pacByStaffId || undefined, fitnessRemark: form.fitnessRemark || undefined,
     specialPrecautions: form.specialPrecautions || undefined, plannedOtType: form.plannedOtType || undefined, payerType: form.payerType || 'SELF',

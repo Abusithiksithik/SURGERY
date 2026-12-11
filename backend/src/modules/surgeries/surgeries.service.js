@@ -340,6 +340,7 @@ async function create(data, userId) {
     actualConsumables: 'actual_consumables', actualPharmacy: 'actual_pharmacy',
     actualMiscellaneous: 'actual_miscellaneous',
     quotedPrice: 'quoted_price', collectedAmount: 'collected_amount',
+    consumableRemark: 'consumable_remark', miscellaneousRemark: 'miscellaneous_remark',
     isOutlier: 'is_outlier', outlierReason: 'outlier_reason',
     ipOp: 'ip_op', admissionNumber: 'admission_number',
     diagnosis: 'diagnosis', plannedProcedure: 'planned_procedure',

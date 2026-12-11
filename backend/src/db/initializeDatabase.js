@@ -216,11 +216,18 @@ async function initializeDatabase() {
               const definition = categoryCheck.rows[0]?.definition || '';
               const hasOtStoreGroups = ['CONSUMABLES', 'INSTRUMENTS', 'LINEN', 'FIXED_STOCK']
                 .every((category) => definition.includes(category));
-              if (hasOtStoreGroups) {
-                logger.info(`  ↷ ${label} (already applied and OT Store categories verified — skipped)`);
+              const remarksColumns = await client.query(`
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'surgeries'
+                  AND column_name IN ('consumable_remark', 'miscellaneous_remark')
+              `);
+              const hasSeparateBudgetRemarks = remarksColumns.rows.length === 2;
+              if (hasOtStoreGroups && hasSeparateBudgetRemarks) {
+                logger.info(`  ↷ ${label} (OT Store categories and separate budget remarks verified — skipped)`);
                 continue;
               }
-              logger.info(`  ↻ ${label} (upgrading existing OT Store category constraint)`);
+              logger.info(`  ↻ ${label} (upgrading OT Store categories / separate budget remarks)`);
             } else {
               logger.info(`  ↷ ${label} (already applied — skipped)`);
               continue;

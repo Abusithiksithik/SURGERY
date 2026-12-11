@@ -27,3 +27,9 @@ ALTER TABLE consumable_items ADD CONSTRAINT consumable_items_category_check CHEC
   'LINEN_DRAPE','ANAESTHESIA_AGENT_CONSUMABLE','SURGICAL_DISPOSABLE','OTHER',
   'CONSUMABLES','INSTRUMENTS','LINEN','FIXED_STOCK'
 ));
+
+
+-- Separate budget remarks (idempotent extension of the existing migration).
+ALTER TABLE surgeries
+  ADD COLUMN IF NOT EXISTS consumable_remark TEXT,
+  ADD COLUMN IF NOT EXISTS miscellaneous_remark TEXT;

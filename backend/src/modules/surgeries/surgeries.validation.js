@@ -78,6 +78,8 @@ const createSurgerySchema = Joi.object({
   quotedPrice: Joi.number().min(0).optional(),
 
   comments: Joi.string().max(5000).optional().allow('', null),
+  consumableRemark: Joi.string().max(5000).optional().allow('', null),
+  miscellaneousRemark: Joi.string().max(5000).optional().allow('', null),
 
   asaGrade: Joi.number().integer().min(1).max(6).optional().allow(null),
   asaEmergency: Joi.boolean().optional(),
@@ -141,6 +143,8 @@ const updateSurgerySchema = Joi.object({
   quotedPrice: Joi.number().min(0).optional(),
 
   comments: Joi.string().max(5000).optional().allow('', null),
+  consumableRemark: Joi.string().max(5000).optional().allow('', null),
+  miscellaneousRemark: Joi.string().max(5000).optional().allow('', null),
 
   asaGrade: Joi.number().integer().min(1).max(6).optional().allow(null),
   asaEmergency: Joi.boolean().optional(),
